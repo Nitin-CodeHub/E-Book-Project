@@ -1,13 +1,13 @@
 // Reading list functionality
-let readingList = [];
+let readingList = JSON.parse(localStorage.getItem("bookverse-reading-list") || "[]");
 let currentUser = null;
 let books = [
   {
     id: 1,
     title: "Object Oriented Programing With Java",
     author: "BookVerse community",
-    genre: "Programing",
-    format: "e-book",
+    genre: "programming",
+    format: "pdf",
     cover:
       "https://tse2.mm.bing.net/th/id/OIP._Lm_T3scKhVEVFC54gcRxwHaE8?pid=Api&P=0&h=180",
     rating: 4.8,
@@ -131,6 +131,11 @@ function displayBooks(booksToShow = books) {
   const booksGrid = document.getElementById("books-grid");
   booksGrid.innerHTML = "";
 
+  if (!booksToShow.length) {
+    booksGrid.innerHTML = '<p class="empty-state">No books found. Try another search or filter.</p>';
+    return;
+  }
+
   booksToShow.forEach((book) => {
     const bookCard = document.createElement("div");
     bookCard.className = "book-card grid-item";
@@ -174,6 +179,7 @@ function addToReadingList(title, author) {
     author: author,
     dateAdded: new Date().toLocaleDateString(),
   });
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
 
   updateReadingListDisplay();
   showNotification(`${title} added to reading list!`);
@@ -181,6 +187,7 @@ function addToReadingList(title, author) {
 
 function removeFromReadingList(title) {
   readingList = readingList.filter((book) => book.title !== title);
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
   updateReadingListDisplay();
 }
 
@@ -216,6 +223,7 @@ function updateReadingListDisplay() {
 
 function clearReadingList() {
   readingList = [];
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
   updateReadingListDisplay();
   showNotification("Reading list cleared!");
 }
@@ -555,7 +563,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Initialize navigation
   handleNavigation();
-  toggleMobileNav();
   handleNewsletter();
 
   // Initialize displays
