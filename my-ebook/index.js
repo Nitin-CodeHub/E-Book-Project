@@ -220,42 +220,182 @@ function startReading() {
   closeModal();
 }
 
-// E-book reader functionality
-function openReader(title, author) {
-  const readerModal = document.getElementById("reader-modal");
-  const readerTitle = document.getElementById("reader-title");
-  const readerContent = document.getElementById("reader-content");
+// PDF / EPUB reading experience
+let activeReaderBook = null;
+let activePdfDocument = null;
+let activePdfPage = 1;
+let activeEpubBook = null;
+let activeEpubRendition = null;
+let readerFontSize = 18;
+let readerDarkMode = false;
+let readerRenderToken = 0;
 
-  readerTitle.textContent = `${title} by ${author}`;
-
-  const selectedBook=books.find(book=>book.title===title&&book.author===author);
-  if(selectedBook&&selectedBook.fileUrl){readerContent.innerHTML=`<p>Open the linked book file: <a href="${escapeHTML(selectedBook.fileUrl)}" target="_blank" rel="noopener noreferrer">Read book</a></p>`;}
-  else{readerContent.innerHTML='<p class="empty-state">No book file is linked yet. Add a PDF or EPUB URL in Admin to make this title accessible.</p>';}
-
-  readerModal.style.display = "block";
-  document.body.style.overflow = "hidden";
+function readerStorageKey(kind, book) {
+  return "bookverse-" + kind + "-" + String(book.id || book.title).replace(/[^a-z0-9_-]/gi, "_");
 }
-
-function closeReader() {
-  document.getElementById("reader-modal").style.display = "none";
-  document.body.style.overflow = "auto";
+function getReaderProgress(book) {
+  try { return JSON.parse(localStorage.getItem(readerStorageKey("progress", book)) || "null"); } catch (error) { return null; }
 }
-
-function adjustFontSize(change) {
-  const readerContent = document.getElementById("reader-content");
-  const currentSize = parseFloat(
-    window.getComputedStyle(readerContent).fontSize
-  );
-  const newSize = currentSize + change * 2;
-
-  if (newSize >= 12 && newSize <= 24) {
-    readerContent.style.fontSize = newSize + "px";
+function saveReaderProgress(book, progress) {
+  try { localStorage.setItem(readerStorageKey("progress", book), JSON.stringify(progress)); } catch (error) { showNotification("Unable to save reading progress in this browser."); }
+}
+function getReaderBookmarks(book) {
+  try { return JSON.parse(localStorage.getItem(readerStorageKey("bookmarks", book)) || "[]"); } catch (error) { return []; }
+}
+function saveReaderBookmarks(book, bookmarks) {
+  localStorage.setItem(readerStorageKey("bookmarks", book), JSON.stringify(bookmarks));
+  renderReaderBookmarks();
+}
+function updateReaderProgress(percent, label) {
+  const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+  document.getElementById("reader-progress-fill").style.width = safePercent + "%";
+  document.getElementById("reader-progress-label").textContent = label || Math.round(safePercent) + "% read";
+}
+function setReaderMessage(message) {
+  const el = document.getElementById("reader-message");
+  el.hidden = !message;
+  el.textContent = message || "";
+}
+function cleanupReaderDocument() {
+  readerRenderToken++;
+  if (activeEpubRendition) { try { activeEpubRendition.destroy(); } catch (error) {} }
+  if (activeEpubBook) { try { activeEpubBook.destroy(); } catch (error) {} }
+  activeEpubRendition = null; activeEpubBook = null; activePdfDocument = null;
+  document.getElementById("pdf-reader").hidden = true;
+  document.getElementById("epub-reader").hidden = true;
+  document.getElementById("pdf-canvas").getContext("2d").clearRect(0,0,document.getElementById("pdf-canvas").width,document.getElementById("pdf-canvas").height);
+}
+function renderReaderBookmarks() {
+  const list=document.getElementById("reader-bookmarks-list"), empty=document.getElementById("reader-bookmarks-empty");
+  if(!list||!activeReaderBook)return;
+  const items=getReaderBookmarks(activeReaderBook);
+  empty.hidden=items.length>0;
+  list.innerHTML="";
+  items.forEach((item,index)=>{
+    const row=document.createElement("div"); row.className="reader-bookmark-item";
+    const go=document.createElement("button"); go.type="button"; go.className="reader-bookmark-go"; go.textContent=item.label||("Bookmark "+(index+1));
+    go.addEventListener("click",()=>goToBookmark(item));
+    const remove=document.createElement("button"); remove.type="button"; remove.className="reader-bookmark-remove"; remove.textContent="×"; remove.setAttribute("aria-label","Remove bookmark");
+    remove.addEventListener("click",()=>{const next=getReaderBookmarks(activeReaderBook);next.splice(index,1);saveReaderBookmarks(activeReaderBook,next);});
+    row.append(go,remove);list.appendChild(row);
+  });
+}
+function saveCurrentBookmark() {
+  if(!activeReaderBook)return;
+  let location;
+  if(activePdfDocument) location={type:"pdf",page:activePdfPage,label:"Page "+activePdfPage};
+  else if(activeEpubRendition) {
+    const current=activeEpubRendition.currentLocation();
+    const cfi=current&&current.start&&current.start.cfi;
+    if(!cfi){showNotification("Wait for the chapter to load before bookmarking.");return;}
+    location={type:"epub",cfi,label:"EPUB location"};
+  } else {showNotification("Open a book before saving a bookmark.");return;}
+  const bookmarks=getReaderBookmarks(activeReaderBook);
+  if(!bookmarks.some(item=>item.type===location.type&&(item.page===location.page||item.cfi===location.cfi))) {
+    bookmarks.push(location);saveReaderBookmarks(activeReaderBook,bookmarks);showNotification("Bookmark saved.");
+  } else showNotification("This location is already bookmarked.");
+}
+function goToBookmark(item) {
+  if(item.type==="pdf"&&activePdfDocument) renderPdfPage(item.page);
+  else if(item.type==="epub"&&activeEpubRendition) activeEpubRendition.display(item.cfi);
+  else showNotification("This bookmark belongs to another book format.");
+}
+async function renderPdfPage(pageNumber) {
+  if(!activePdfDocument)return;
+  const token=readerRenderToken;
+  activePdfPage=Math.max(1,Math.min(activePdfDocument.numPages,pageNumber));
+  const page=await activePdfDocument.getPage(activePdfPage);
+  if(token!==readerRenderToken)return;
+  const canvas=document.getElementById("pdf-canvas"), context=canvas.getContext("2d");
+  const base=page.getViewport({scale:1});
+  const availableWidth=Math.max(280,document.getElementById("reader-content").clientWidth-64);
+  const scale=Math.min(1.8,availableWidth/base.width);
+  const viewport=page.getViewport({scale});
+  canvas.width=viewport.width;canvas.height=viewport.height;
+  await page.render({canvasContext:context,viewport}).promise;
+  if(token!==readerRenderToken)return;
+  document.getElementById("reader-page-label").textContent="Page "+activePdfPage+" / "+activePdfDocument.numPages;
+  document.getElementById("reader-prev").disabled=activePdfPage<=1;
+  document.getElementById("reader-next").disabled=activePdfPage>=activePdfDocument.numPages;
+  const percent=activePdfPage/activePdfDocument.numPages*100;
+  updateReaderProgress(percent,Math.round(percent)+"% · Page "+activePdfPage+" of "+activePdfDocument.numPages);
+  saveReaderProgress(activeReaderBook,{type:"pdf",page:activePdfPage,percent});
+  setReaderMessage("");
+}
+async function openPdfReader(url) {
+  if(!window.pdfjsLib)throw new Error("PDF reader library could not load. Check your internet connection and refresh.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  document.getElementById("pdf-reader").hidden=false;
+  document.getElementById("reader-status").textContent="Loading PDF…";
+  const task=pdfjsLib.getDocument({url,withCredentials:false});
+  activePdfDocument=await task.promise;
+  document.getElementById("reader-status").textContent=activePdfDocument.numPages+" pages · PDF";
+  const saved=getReaderProgress(activeReaderBook);
+  await renderPdfPage(saved&&saved.type==="pdf"?saved.page:1);
+}
+async function openEpubReader(url) {
+  if(typeof window.ePub!=="function")throw new Error("EPUB reader library could not load. Check your internet connection and refresh.");
+  document.getElementById("epub-reader").hidden=false;
+  document.getElementById("reader-status").textContent="Loading EPUB…";
+  activeEpubBook=window.ePub(url);
+  activeEpubRendition=activeEpubBook.renderTo("epub-reader",{width:"100%",height:"100%",flow:"paginated",spread:"none"});
+  activeEpubRendition.themes.default({"body":{"font-size":readerFontSize+"px","line-height":"1.7","padding":"1rem"}});
+  activeEpubRendition.themes.register("bookverse-dark",{"body":{"background":"#172033 !important","color":"#e8edf7 !important"}});
+  activeEpubRendition.themes.register("bookverse-light",{"body":{"background":"#ffffff !important","color":"#263247 !important"}});
+  activeEpubRendition.themes.select(readerDarkMode?"bookverse-dark":"bookverse-light");
+  const saved=getReaderProgress(activeReaderBook);
+  await activeEpubRendition.display(saved&&saved.type==="epub"?saved.cfi:undefined);
+  activeEpubRendition.on("relocated",location=>{
+    if(!location||!location.start)return;
+    const percent=location.start.percentage||0;
+    document.getElementById("reader-page-label").textContent="EPUB · "+Math.round(percent*100)+"%";
+    document.getElementById("reader-prev").disabled=false;document.getElementById("reader-next").disabled=false;
+    updateReaderProgress(percent*100);
+    saveReaderProgress(activeReaderBook,{type:"epub",cfi:location.start.cfi,percent:percent*100});
+  });
+  document.getElementById("reader-status").textContent=activeReaderBook.title+" · EPUB";
+  setReaderMessage("");
+}
+async function openReader(title, author) {
+  const book=books.find(item=>item.title===title&&item.author===author);
+  if(!book){showNotification("This book is not available in the catalogue.");return;}
+  const url=safeExternalUrl(book.fileUrl||"");
+  if(!url){showNotification("This book has no valid file URL yet. Add a PDF or EPUB URL in Admin.");return;}
+  activeReaderBook=book;activePdfPage=1;readerFontSize=18;readerDarkMode=false;
+  cleanupReaderDocument();
+  document.getElementById("reader-title").textContent=title+" by "+author;
+  document.getElementById("reader-content").classList.remove("dark");
+  document.getElementById("reader-page-label").textContent="Loading…";
+  document.getElementById("reader-status").textContent="Preparing your book…";
+  document.getElementById("reader-prev").disabled=true;document.getElementById("reader-next").disabled=true;
+  updateReaderProgress(0,"Loading book…");setReaderMessage("Loading your book. Large files may take a moment.");
+  renderReaderBookmarks();
+  const modal=document.getElementById("reader-modal");modal.style.display="block";modal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
+  try {
+    const format=(book.format||url.split("?")[0].split(".").pop()).toLowerCase();
+    if(format==="pdf")await openPdfReader(url);
+    else if(format==="epub")await openEpubReader(url);
+    else {setReaderMessage("This format is not supported by the in-page reader. Use the book's details page to open its file.");document.getElementById("reader-status").textContent="Unsupported in-page format";}
+  } catch(error) {
+    console.error("BookVerse reader error:",error);
+    setReaderMessage("Unable to load this book. The file may block cross-origin access, be unavailable, or use an unsupported format. You can open the original file from Book Details.");
+    document.getElementById("reader-status").textContent="Could not load book";
   }
 }
-
+function closeReader() {
+  cleanupReaderDocument();
+  const modal=document.getElementById("reader-modal");modal.style.display="none";modal.setAttribute("aria-hidden","true");
+  document.body.style.overflow="auto";activeReaderBook=null;
+}
+function adjustFontSize(change) {
+  readerFontSize=Math.max(12,Math.min(30,readerFontSize+change*2));
+  const content=document.getElementById("reader-content");content.style.fontSize=readerFontSize+"px";
+  if(activeEpubRendition)activeEpubRendition.themes.fontSize(readerFontSize+"px");
+}
 function toggleTheme() {
-  const readerContent = document.getElementById("reader-content");
-  readerContent.classList.toggle("dark");
+  readerDarkMode=!readerDarkMode;
+  document.getElementById("reader-content").classList.toggle("dark",readerDarkMode);
+  if(activeEpubRendition)activeEpubRendition.themes.select(readerDarkMode?"bookverse-dark":"bookverse-light");
 }
 
 // Library filter controls
