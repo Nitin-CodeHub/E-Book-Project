@@ -307,7 +307,10 @@ function saveAdminBook(event) {
   const book={id:existing?existing.id:Math.max(0,...books.map(item=>Number(item.id)||0))+1,title,author,
     genre:document.getElementById("admin-genre").value,format:document.getElementById("admin-format").value,
     cover:document.getElementById("admin-cover").value.trim()||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop",
-    fileUrl:document.getElementById("admin-file").value.trim(),rating:existing?existing.rating||0:0,
+    fileUrl:document.getElementById("admin-file").value.trim(),
+    accessType:document.getElementById("admin-access-type").value,
+    buyUrl:document.getElementById("admin-buy-url").value.trim(),
+    rating:existing?existing.rating||0:0,
     description:document.getElementById("admin-description").value.trim()};
   if(existing)books=books.map(item=>Number(item.id)===Number(id)?book:item);else books.push(book);
   persistBooks();displayBooks();renderAdminBooks();resetAdminForm();showNotification(existing?"Book updated.":"Book added.");
