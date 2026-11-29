@@ -343,8 +343,6 @@ async function openEpubReader(url) {
   activeEpubRendition.themes.register("bookverse-dark",{"body":{"background":"#172033 !important","color":"#e8edf7 !important"}});
   activeEpubRendition.themes.register("bookverse-light",{"body":{"background":"#ffffff !important","color":"#263247 !important"}});
   activeEpubRendition.themes.select(readerDarkMode?"bookverse-dark":"bookverse-light");
-  const saved=getReaderProgress(activeReaderBook);
-  await activeEpubRendition.display(saved&&saved.type==="epub"?saved.cfi:undefined);
   activeEpubRendition.on("relocated",location=>{
     if(!location||!location.start)return;
     const percent=location.start.percentage||0;
@@ -353,12 +351,15 @@ async function openEpubReader(url) {
     updateReaderProgress(percent*100);
     saveReaderProgress(activeReaderBook,{type:"epub",cfi:location.start.cfi,percent:percent*100});
   });
+  const saved=getReaderProgress(activeReaderBook);
+  await activeEpubRendition.display(saved&&saved.type==="epub"?saved.cfi:undefined);
   document.getElementById("reader-status").textContent=activeReaderBook.title+" · EPUB";
   setReaderMessage("");
 }
 async function openReader(title, author) {
   const book=books.find(item=>item.title===title&&item.author===author);
   if(!book){showNotification("This book is not available in the catalogue.");return;}
+  if(book.accessType==="store"){showNotification("This is a store title. Open its Buy link from Book Details.");return;}
   const url=safeExternalUrl(book.fileUrl||"");
   if(!url){showNotification("This book has no valid file URL yet. Add a PDF or EPUB URL in Admin.");return;}
   activeReaderBook=book;activePdfPage=1;readerFontSize=18;readerDarkMode=false;
