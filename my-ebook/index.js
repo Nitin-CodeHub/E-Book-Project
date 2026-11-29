@@ -1,7 +1,6 @@
 // Reading list functionality
 let readingList = JSON.parse(localStorage.getItem("bookverse-reading-list") || "[]");
-let currentUser = null;
-let books = [
+let books = JSON.parse(localStorage.getItem("bookverse-books") || "null") || [
   {
     id: 1,
     title: "Object Oriented Programing With Java",
@@ -247,9 +246,9 @@ function openReader(title, author) {
 
   readerTitle.textContent = `${title} by ${author}`;
 
-  // In a real implementation, this would load the actual book content
-  readerContent.innerHTML = `
-    `;
+  const selectedBook=books.find(book=>book.title===title&&book.author===author);
+  if(selectedBook&&selectedBook.fileUrl){readerContent.innerHTML=`<p>Open the linked book file: <a href="${escapeHTML(selectedBook.fileUrl)}" target="_blank" rel="noopener noreferrer">Read book</a></p>`;}
+  else{readerContent.innerHTML='<p class="empty-state">No book file is linked yet. Add a PDF or EPUB URL in Admin to make this title accessible.</p>';}
 
   readerModal.style.display = "block";
   document.body.style.overflow = "hidden";
@@ -316,69 +315,53 @@ function setupLibraryFilters() {
   authorSearch.addEventListener("input", applyFilters);
 }
 
-// Authentication functionality
-function showTab(tabName) {
-  const tabs = document.querySelectorAll(".auth-tab");
-  const tabBtns = document.querySelectorAll(".tab-btn");
-
-  tabs.forEach((tab) => tab.classList.remove("active"));
-  tabBtns.forEach((btn) => btn.classList.remove("active"));
-
-  document.getElementById(tabName + "-tab").classList.add("active");
-  event.target.classList.add("active");
+// Local admin dashboard (browser-only demo; not secure for public admin access)
+function persistBooks() { localStorage.setItem("bookverse-books", JSON.stringify(books)); }
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 }
-
-function handleLogin(event) {
+function resetAdminForm() {
+  const form=document.getElementById("admin-book-form"); if(form) form.reset();
+  const id=document.getElementById("admin-book-id"); if(id) id.value="";
+  const button=document.getElementById("admin-save-btn"); if(button) button.textContent="Add Book";
+}
+function renderAdminBooks() {
+  const list=document.getElementById("admin-books-list"); if(!list) return;
+  if(!books.length){list.innerHTML='<p class="empty-state">No books added yet.</p>';return;}
+  list.innerHTML=books.map(book=>`<div class="admin-book-row"><div><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)} · ${escapeHTML(book.genre)}</small></div><div class="admin-row-actions"><button type="button" data-edit-book="${Number(book.id)}">Edit</button><button type="button" data-delete-book="${Number(book.id)}">Delete</button></div></div>`).join("");
+}
+function editAdminBook(id) {
+  const book=books.find(item=>Number(item.id)===Number(id)); if(!book)return;
+  document.getElementById("admin-book-id").value=book.id;
+  document.getElementById("admin-title").value=book.title||"";
+  document.getElementById("admin-author").value=book.author||"";
+  document.getElementById("admin-genre").value=book.genre||"fiction";
+  document.getElementById("admin-format").value=book.format||"pdf";
+  document.getElementById("admin-cover").value=book.cover||"";
+  document.getElementById("admin-file").value=book.fileUrl||"";
+  document.getElementById("admin-description").value=book.description||"";
+  document.getElementById("admin-save-btn").textContent="Save Changes";
+  document.getElementById("admin-title").focus();
+}
+function deleteAdminBook(id) {
+  const book=books.find(item=>Number(item.id)===Number(id));
+  if(!book||!window.confirm(`Delete "${book.title}" from this browser's catalogue?`))return;
+  books=books.filter(item=>Number(item.id)!==Number(id));persistBooks();displayBooks();renderAdminBooks();showNotification("Book deleted.");
+}
+function saveAdminBook(event) {
   event.preventDefault();
-  const email = event.target.querySelector('input[type="email"]').value;
-  const password = event.target.querySelector('input[type="password"]').value;
-
-  if (email && password) {
-    currentUser = { email: email, name: email.split("@")[0] };
-    showNotification("Login successful! Welcome back.");
-    closeModal();
-    updateLoginStatus();
-  }
-}
-
-function handleRegister(event) {
-  event.preventDefault();
-  const name = event.target.querySelector('input[type="text"]').value;
-  const email = event.target.querySelector('input[type="email"]').value;
-  const password = event.target.querySelectorAll('input[type="password"]')[0]
-    .value;
-  const confirmPassword = event.target.querySelectorAll(
-    'input[type="password"]'
-  )[1].value;
-
-  if (password !== confirmPassword) {
-    showNotification("Passwords do not match!");
-    return;
-  }
-
-  if (name && email && password) {
-    currentUser = { email: email, name: name };
-    showNotification("Account created successfully! Welcome to BookVerse.");
-    closeModal();
-    updateLoginStatus();
-  }
-}
-
-function updateLoginStatus() {
-  const loginBtn = document.querySelector(".login-btn");
-  if (currentUser) {
-    loginBtn.textContent = `Hi, ${currentUser.name}`;
-    loginBtn.onclick = logout;
-  } else {
-    loginBtn.textContent = "Login";
-    loginBtn.onclick = () => openModal("login-modal");
-  }
-}
-
-function logout() {
-  currentUser = null;
-  updateLoginStatus();
-  showNotification("Logged out successfully.");
+  const id=document.getElementById("admin-book-id").value;
+  const title=document.getElementById("admin-title").value.trim();
+  const author=document.getElementById("admin-author").value.trim();
+  if(!title||!author)return;
+  const existing=id?books.find(item=>Number(item.id)===Number(id)):null;
+  const book={id:existing?existing.id:Math.max(0,...books.map(item=>Number(item.id)||0))+1,title,author,
+    genre:document.getElementById("admin-genre").value,format:document.getElementById("admin-format").value,
+    cover:document.getElementById("admin-cover").value.trim()||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop",
+    fileUrl:document.getElementById("admin-file").value.trim(),rating:existing?existing.rating||0:0,
+    description:document.getElementById("admin-description").value.trim()};
+  if(existing)books=books.map(item=>Number(item.id)===Number(id)?book:item);else books.push(book);
+  persistBooks();displayBooks();renderAdminBooks();resetAdminForm();showNotification(existing?"Book updated.":"Book added.");
 }
 
 // Modal functionality
@@ -528,21 +511,17 @@ document.addEventListener("DOMContentLoaded", function () {
   clearListBtn.addEventListener("click", clearReadingList);
   startReadingBtn.addEventListener("click", startReading);
 
-  // Login modal functionality
-  const loginBtn = document.querySelector(".login-btn");
-  const loginModal = document.getElementById("login-modal");
-  const loginForm = document.getElementById("login-form");
-  const registerForm = document.getElementById("register-form");
-
-  loginBtn.addEventListener("click", function (e) {
-    e.preventDefault();
-    if (!currentUser) {
-      openModal("login-modal");
-    }
+  // Admin dashboard
+  const adminForm=document.getElementById("admin-book-form");
+  if(adminForm)adminForm.addEventListener("submit",saveAdminBook);
+  const adminList=document.getElementById("admin-books-list");
+  if(adminList)adminList.addEventListener("click",event=>{
+    const editId=event.target.closest("[data-edit-book]")?.dataset.editBook;
+    const deleteId=event.target.closest("[data-delete-book]")?.dataset.deleteBook;
+    if(editId)editAdminBook(editId);
+    if(deleteId)deleteAdminBook(deleteId);
   });
-
-  loginForm.addEventListener("submit", handleLogin);
-  registerForm.addEventListener("submit", handleRegister);
+  renderAdminBooks();
 
   // Close modals functionality
   const closeButtons = document.querySelectorAll(".close");
@@ -567,7 +546,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Initialize displays
   updateReadingListDisplay();
-  updateLoginStatus();
 });
 
 // Scroll effects
