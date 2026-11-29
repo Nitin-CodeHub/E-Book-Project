@@ -1,13 +1,12 @@
 // Reading list functionality
-let readingList = [];
-let currentUser = null;
-let books = [
+let readingList = JSON.parse(localStorage.getItem("bookverse-reading-list") || "[]");
+let books = JSON.parse(localStorage.getItem("bookverse-books") || "null") || [
   {
     id: 1,
     title: "Object Oriented Programing With Java",
     author: "BookVerse community",
-    genre: "Programing",
-    format: "e-book",
+    genre: "programming",
+    format: "pdf",
     cover:
       "https://tse2.mm.bing.net/th/id/OIP._Lm_T3scKhVEVFC54gcRxwHaE8?pid=Api&P=0&h=180",
     rating: 4.8,
@@ -106,60 +105,47 @@ function scrollToSection(sectionId) {
   });
 }
 
-// Search functionality
-function searchBooks() {
-  const searchTerm = document.getElementById("book-search").value.toLowerCase();
-  const filteredBooks = books.filter(
-    (book) =>
-      book.title.toLowerCase().includes(searchTerm) ||
-      book.author.toLowerCase().includes(searchTerm) ||
-      book.genre.toLowerCase().includes(searchTerm)
-  );
-  displayBooks(filteredBooks);
-  scrollToSection("library");
+// Library search, sorting and filtering
+let activeGenre = "", activeFormat = "", activeAuthorQuery = "", activeSearchQuery = "", activeSort = "featured";
+function getVisibleBooks() {
+  let result = books.filter(book => {
+    const text = [book.title, book.author, book.genre, book.description].join(" ").toLowerCase();
+    return (!activeSearchQuery || text.includes(activeSearchQuery)) && (!activeGenre || book.genre === activeGenre) && (!activeFormat || book.format === activeFormat) && (!activeAuthorQuery || (book.author || "").toLowerCase().includes(activeAuthorQuery));
+  });
+  if (activeSort === "title-asc") result.sort((a,b)=>(a.title||"").localeCompare(b.title||""));
+  if (activeSort === "rating-desc") result.sort((a,b)=>(Number(b.rating)||0)-(Number(a.rating)||0));
+  if (activeSort === "newest") result.sort((a,b)=>(Number(b.id)||0)-(Number(a.id)||0));
+  return result;
 }
-
-// Filter by category
-function filterByCategory(category) {
-  const filteredBooks = books.filter((book) => book.genre === category);
-  displayBooks(filteredBooks);
-  scrollToSection("library");
-}
-
-// Display books in grid
+function applyLibraryFilters() { displayBooks(getVisibleBooks()); }
+function searchBooks() { activeSearchQuery=document.getElementById("book-search").value.trim().toLowerCase(); applyLibraryFilters(); scrollToSection("library"); }
+function filterByCategory(category) { activeGenre=category; const select=document.getElementById("genre-filter"); if(select)select.value=category; applyLibraryFilters(); scrollToSection("library"); }
 function displayBooks(booksToShow = books) {
-  const booksGrid = document.getElementById("books-grid");
-  booksGrid.innerHTML = "";
-
-  booksToShow.forEach((book) => {
-    const bookCard = document.createElement("div");
-    bookCard.className = "book-card grid-item";
-    bookCard.innerHTML = `
-            <img src="${book.cover}" alt="${book.title}">
-            <div class="book-info">
-                <h3>${book.title}</h3>
-                <p class="author">${book.author}</p>
-                <p class="genre">${
-                  book.genre.charAt(0).toUpperCase() + book.genre.slice(1)
-                }</p>
-                <div class="rating">★★★★★ (${book.rating})</div>
-                <p class="description">${book.description}</p>
-                <div class="book-actions">
-                    <button class="read-btn" onclick="addToReadingList('${
-                      book.title
-                    }', '${book.author}')">Add to List</button>
-                    <button class="read-btn" onclick="openReader('${
-                      book.title
-                    }', '${
-      book.author
-    }')" style="background: #3498db;">Read Now</button>
-                </div>
-            </div>
-        `;
-    booksGrid.appendChild(bookCard);
+  const grid=document.getElementById("books-grid"), count=document.getElementById("book-results-count"); if(!grid)return;
+  grid.innerHTML=""; if(count)count.textContent=booksToShow.length+" "+(booksToShow.length===1?"book":"books");
+  if(!booksToShow.length){grid.innerHTML='<p class="empty-state">No books found. Try changing your search or filters.</p>';return;}
+  booksToShow.forEach(book=>{
+    const card=document.createElement("article"); card.className="book-card grid-item";
+    const cover=escapeHTML(safeExternalUrl(book.cover)||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop");
+    const title=escapeHTML(book.title), author=escapeHTML(book.author), genre=escapeHTML((book.genre||"other").replace(/-/g," ")), description=escapeHTML(book.description||"Discover this title in BookVerse."), store=book.accessType==="store";
+    card.innerHTML='<div class="book-cover-wrap"><img loading="lazy" src="'+cover+'" alt="Cover of '+title+'"><span class="book-access-badge '+(store?"store":"free")+'">'+(store?"Store":"Free")+'</span></div><div class="book-info"><p class="book-genre-label">'+genre+'</p><h3>'+title+'</h3><p class="author">by '+author+'</p><div class="rating">★ '+(Number(book.rating)||"New")+'</div><p class="description">'+description+'</p><div class="book-actions"><button class="read-btn details-btn" type="button">View details</button><button class="read-btn add-list-btn" type="button">+ Reading list</button></div></div>';
+    card.querySelector(".details-btn").addEventListener("click",()=>openBookDetails(book.id));
+    card.querySelector(".add-list-btn").addEventListener("click",()=>addToReadingList(book.title,book.author)); grid.appendChild(card);
   });
 }
+function safeExternalUrl(value) {
+  try { const url = new URL(value, window.location.href); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; }
+  catch (error) { return ""; }
+}
 
+function openBookDetails(id) {
+  const book=books.find(item=>Number(item.id)===Number(id)); if(!book)return;
+  const store=book.accessType==="store";
+  const action=store?(book.buyUrl?'<a class="detail-primary" href="'+escapeHTML(safeExternalUrl(book.buyUrl))+'" target="_blank" rel="noopener noreferrer">Buy this book <i class="fas fa-external-link-alt"></i></a>':'<p class="detail-note">Purchase link will be added soon.</p>'):(book.fileUrl?'<a class="detail-primary" href="'+escapeHTML(safeExternalUrl(book.fileUrl))+'" target="_blank" rel="noopener noreferrer">Download free book</a>':'<p class="detail-note">Free download is not available yet.</p>');
+  const body=document.getElementById("book-details-body");
+  body.innerHTML='<div class="book-detail-layout"><img class="book-detail-cover" src="'+escapeHTML(book.cover||"")+'" alt="Book cover"><div class="book-detail-copy"><span class="book-access-badge '+(store?"store":"free")+'">'+(store?"Store book":"Free book")+'</span><h2>'+escapeHTML(book.title)+'</h2><p class="author">by '+escapeHTML(book.author)+'</p><p class="book-detail-meta">'+escapeHTML((book.genre||"").replace(/-/g," "))+' · '+escapeHTML((book.format||"").toUpperCase())+'</p><p>'+escapeHTML(book.description||"No description added yet.")+'</p><div class="detail-actions">'+action+'<button type="button" class="read-btn" id="detail-add-list">Add to reading list</button></div></div></div>';
+  document.getElementById("detail-add-list").addEventListener("click",()=>addToReadingList(book.title,book.author)); openModal("book-details-modal");
+}
 // Reading list management
 function addToReadingList(title, author) {
   const existingBook = readingList.find((book) => book.title === title);
@@ -174,6 +160,7 @@ function addToReadingList(title, author) {
     author: author,
     dateAdded: new Date().toLocaleDateString(),
   });
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
 
   updateReadingListDisplay();
   showNotification(`${title} added to reading list!`);
@@ -181,6 +168,7 @@ function addToReadingList(title, author) {
 
 function removeFromReadingList(title) {
   readingList = readingList.filter((book) => book.title !== title);
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
   updateReadingListDisplay();
 }
 
@@ -216,6 +204,7 @@ function updateReadingListDisplay() {
 
 function clearReadingList() {
   readingList = [];
+  localStorage.setItem("bookverse-reading-list", JSON.stringify(readingList));
   updateReadingListDisplay();
   showNotification("Reading list cleared!");
 }
@@ -227,150 +216,250 @@ function startReading() {
   }
 
   const firstBook = readingList[0];
-  openReader(firstBook.title, firstBook.author);
   closeModal();
+  openReader(firstBook.title, firstBook.author);
 }
 
-// E-book reader functionality
-function openReader(title, author) {
-  const readerModal = document.getElementById("reader-modal");
-  const readerTitle = document.getElementById("reader-title");
-  const readerContent = document.getElementById("reader-content");
+// PDF / EPUB reading experience
+let activeReaderBook = null;
+let activePdfDocument = null;
+let activePdfPage = 1;
+let activeEpubBook = null;
+let activeEpubRendition = null;
+let readerFontSize = 18;
+let readerDarkMode = false;
+let readerRenderToken = 0;
 
-  readerTitle.textContent = `${title} by ${author}`;
-
-  // In a real implementation, this would load the actual book content
-  readerContent.innerHTML = `
-    `;
-
-  readerModal.style.display = "block";
-  document.body.style.overflow = "hidden";
+function readerStorageKey(kind, book) {
+  return "bookverse-" + kind + "-" + String(book.id || book.title).replace(/[^a-z0-9_-]/gi, "_");
 }
-
+function getReaderProgress(book) {
+  try { return JSON.parse(localStorage.getItem(readerStorageKey("progress", book)) || "null"); } catch (error) { return null; }
+}
+function saveReaderProgress(book, progress) {
+  try { localStorage.setItem(readerStorageKey("progress", book), JSON.stringify(progress)); } catch (error) { showNotification("Unable to save reading progress in this browser."); }
+}
+function getReaderBookmarks(book) {
+  try { return JSON.parse(localStorage.getItem(readerStorageKey("bookmarks", book)) || "[]"); } catch (error) { return []; }
+}
+function saveReaderBookmarks(book, bookmarks) {
+  localStorage.setItem(readerStorageKey("bookmarks", book), JSON.stringify(bookmarks));
+  renderReaderBookmarks();
+}
+function updateReaderProgress(percent, label) {
+  const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+  document.getElementById("reader-progress-fill").style.width = safePercent + "%";
+  document.getElementById("reader-progress-label").textContent = label || Math.round(safePercent) + "% read";
+}
+function setReaderMessage(message) {
+  const el = document.getElementById("reader-message");
+  el.hidden = !message;
+  el.textContent = message || "";
+}
+function cleanupReaderDocument() {
+  readerRenderToken++;
+  if (activeEpubRendition) { try { activeEpubRendition.destroy(); } catch (error) {} }
+  if (activeEpubBook) { try { activeEpubBook.destroy(); } catch (error) {} }
+  activeEpubRendition = null; activeEpubBook = null; activePdfDocument = null;
+  document.getElementById("pdf-reader").hidden = true;
+  document.getElementById("epub-reader").hidden = true;
+  document.getElementById("pdf-canvas").getContext("2d").clearRect(0,0,document.getElementById("pdf-canvas").width,document.getElementById("pdf-canvas").height);
+}
+function renderReaderBookmarks() {
+  const list=document.getElementById("reader-bookmarks-list"), empty=document.getElementById("reader-bookmarks-empty");
+  if(!list||!activeReaderBook)return;
+  const items=getReaderBookmarks(activeReaderBook);
+  empty.hidden=items.length>0;
+  list.innerHTML="";
+  items.forEach((item,index)=>{
+    const row=document.createElement("div"); row.className="reader-bookmark-item";
+    const go=document.createElement("button"); go.type="button"; go.className="reader-bookmark-go"; go.textContent=item.label||("Bookmark "+(index+1));
+    go.addEventListener("click",()=>goToBookmark(item));
+    const remove=document.createElement("button"); remove.type="button"; remove.className="reader-bookmark-remove"; remove.textContent="×"; remove.setAttribute("aria-label","Remove bookmark");
+    remove.addEventListener("click",()=>{const next=getReaderBookmarks(activeReaderBook);next.splice(index,1);saveReaderBookmarks(activeReaderBook,next);});
+    row.append(go,remove);list.appendChild(row);
+  });
+}
+function saveCurrentBookmark() {
+  if(!activeReaderBook)return;
+  let location;
+  if(activePdfDocument) location={type:"pdf",page:activePdfPage,label:"Page "+activePdfPage};
+  else if(activeEpubRendition) {
+    const current=activeEpubRendition.currentLocation();
+    const cfi=current&&current.start&&current.start.cfi;
+    if(!cfi){showNotification("Wait for the chapter to load before bookmarking.");return;}
+    location={type:"epub",cfi,label:"EPUB location"};
+  } else {showNotification("Open a book before saving a bookmark.");return;}
+  const bookmarks=getReaderBookmarks(activeReaderBook);
+  if(!bookmarks.some(item=>item.type===location.type&&(item.page===location.page||item.cfi===location.cfi))) {
+    bookmarks.push(location);saveReaderBookmarks(activeReaderBook,bookmarks);showNotification("Bookmark saved.");
+  } else showNotification("This location is already bookmarked.");
+}
+function goToBookmark(item) {
+  if(item.type==="pdf"&&activePdfDocument) renderPdfPage(item.page);
+  else if(item.type==="epub"&&activeEpubRendition) activeEpubRendition.display(item.cfi);
+  else showNotification("This bookmark belongs to another book format.");
+}
+async function renderPdfPage(pageNumber) {
+  if(!activePdfDocument)return;
+  const token=readerRenderToken;
+  activePdfPage=Math.max(1,Math.min(activePdfDocument.numPages,pageNumber));
+  const page=await activePdfDocument.getPage(activePdfPage);
+  if(token!==readerRenderToken)return;
+  const canvas=document.getElementById("pdf-canvas"), context=canvas.getContext("2d");
+  const base=page.getViewport({scale:1});
+  const availableWidth=Math.max(280,document.getElementById("reader-content").clientWidth-64);
+  const scale=Math.min(1.8,availableWidth/base.width);
+  const viewport=page.getViewport({scale});
+  canvas.width=viewport.width;canvas.height=viewport.height;
+  await page.render({canvasContext:context,viewport}).promise;
+  if(token!==readerRenderToken)return;
+  document.getElementById("reader-page-label").textContent="Page "+activePdfPage+" / "+activePdfDocument.numPages;
+  document.getElementById("reader-prev").disabled=activePdfPage<=1;
+  document.getElementById("reader-next").disabled=activePdfPage>=activePdfDocument.numPages;
+  const percent=activePdfPage/activePdfDocument.numPages*100;
+  updateReaderProgress(percent,Math.round(percent)+"% · Page "+activePdfPage+" of "+activePdfDocument.numPages);
+  saveReaderProgress(activeReaderBook,{type:"pdf",page:activePdfPage,percent});
+  setReaderMessage("");
+}
+async function openPdfReader(url) {
+  if(!window.pdfjsLib)throw new Error("PDF reader library could not load. Check your internet connection and refresh.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  document.getElementById("pdf-reader").hidden=false;
+  document.getElementById("reader-status").textContent="Loading PDF…";
+  const task=pdfjsLib.getDocument({url,withCredentials:false});
+  activePdfDocument=await task.promise;
+  document.getElementById("reader-status").textContent=activePdfDocument.numPages+" pages · PDF";
+  const saved=getReaderProgress(activeReaderBook);
+  await renderPdfPage(saved&&saved.type==="pdf"?saved.page:1);
+}
+async function openEpubReader(url) {
+  if(typeof window.ePub!=="function")throw new Error("EPUB reader library could not load. Check your internet connection and refresh.");
+  document.getElementById("epub-reader").hidden=false;
+  document.getElementById("reader-status").textContent="Loading EPUB…";
+  activeEpubBook=window.ePub(url);
+  activeEpubRendition=activeEpubBook.renderTo("epub-reader",{width:"100%",height:"100%",flow:"paginated",spread:"none"});
+  activeEpubRendition.themes.default({"body":{"font-size":readerFontSize+"px","line-height":"1.7","padding":"1rem"}});
+  activeEpubRendition.themes.register("bookverse-dark",{"body":{"background":"#172033 !important","color":"#e8edf7 !important"}});
+  activeEpubRendition.themes.register("bookverse-light",{"body":{"background":"#ffffff !important","color":"#263247 !important"}});
+  activeEpubRendition.themes.select(readerDarkMode?"bookverse-dark":"bookverse-light");
+  activeEpubRendition.on("relocated",location=>{
+    if(!location||!location.start)return;
+    const percent=location.start.percentage||0;
+    document.getElementById("reader-page-label").textContent="EPUB · "+Math.round(percent*100)+"%";
+    document.getElementById("reader-prev").disabled=false;document.getElementById("reader-next").disabled=false;
+    updateReaderProgress(percent*100);
+    saveReaderProgress(activeReaderBook,{type:"epub",cfi:location.start.cfi,percent:percent*100});
+  });
+  const saved=getReaderProgress(activeReaderBook);
+  await activeEpubRendition.display(saved&&saved.type==="epub"?saved.cfi:undefined);
+  document.getElementById("reader-status").textContent=activeReaderBook.title+" · EPUB";
+  setReaderMessage("");
+}
+async function openReader(title, author) {
+  const book=books.find(item=>item.title===title&&item.author===author);
+  if(!book){showNotification("This book is not available in the catalogue.");return;}
+  if(book.accessType==="store"){showNotification("This is a store title. Open its Buy link from Book Details.");return;}
+  const url=safeExternalUrl(book.fileUrl||"");
+  if(!url){showNotification("This book has no valid file URL yet. Add a PDF or EPUB URL in Admin.");return;}
+  activeReaderBook=book;activePdfPage=1;readerFontSize=18;readerDarkMode=false;
+  cleanupReaderDocument();
+  document.getElementById("reader-title").textContent=title+" by "+author;
+  document.getElementById("reader-content").classList.remove("dark");
+  document.getElementById("reader-page-label").textContent="Loading…";
+  document.getElementById("reader-status").textContent="Preparing your book…";
+  document.getElementById("reader-prev").disabled=true;document.getElementById("reader-next").disabled=true;
+  updateReaderProgress(0,"Loading book…");setReaderMessage("Loading your book. Large files may take a moment.");
+  renderReaderBookmarks();
+  const modal=document.getElementById("reader-modal");modal.style.display="block";modal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";
+  try {
+    const format=(book.format||url.split("?")[0].split(".").pop()).toLowerCase();
+    if(format==="pdf")await openPdfReader(url);
+    else if(format==="epub")await openEpubReader(url);
+    else {setReaderMessage("This format is not supported by the in-page reader. Use the book's details page to open its file.");document.getElementById("reader-status").textContent="Unsupported in-page format";}
+  } catch(error) {
+    console.error("BookVerse reader error:",error);
+    setReaderMessage("Unable to load this book. The file may block cross-origin access, be unavailable, or use an unsupported format. You can open the original file from Book Details.");
+    document.getElementById("reader-status").textContent="Could not load book";
+  }
+}
 function closeReader() {
-  document.getElementById("reader-modal").style.display = "none";
-  document.body.style.overflow = "auto";
+  cleanupReaderDocument();
+  const modal=document.getElementById("reader-modal");modal.style.display="none";modal.setAttribute("aria-hidden","true");
+  document.body.style.overflow="auto";activeReaderBook=null;
 }
-
 function adjustFontSize(change) {
-  const readerContent = document.getElementById("reader-content");
-  const currentSize = parseFloat(
-    window.getComputedStyle(readerContent).fontSize
-  );
-  const newSize = currentSize + change * 2;
-
-  if (newSize >= 12 && newSize <= 24) {
-    readerContent.style.fontSize = newSize + "px";
-  }
+  readerFontSize=Math.max(12,Math.min(30,readerFontSize+change*2));
+  const content=document.getElementById("reader-content");content.style.fontSize=readerFontSize+"px";
+  if(activeEpubRendition)activeEpubRendition.themes.fontSize(readerFontSize+"px");
 }
-
 function toggleTheme() {
-  const readerContent = document.getElementById("reader-content");
-  readerContent.classList.toggle("dark");
+  readerDarkMode=!readerDarkMode;
+  document.getElementById("reader-content").classList.toggle("dark",readerDarkMode);
+  if(activeEpubRendition)activeEpubRendition.themes.select(readerDarkMode?"bookverse-dark":"bookverse-light");
 }
 
-// Library filters
+// Library filter controls
 function setupLibraryFilters() {
-  const genreFilter = document.getElementById("genre-filter");
-  const formatFilter = document.getElementById("format-filter");
-  const authorSearch = document.getElementById("author-search");
-
-  function applyFilters() {
-    let filteredBooks = books;
-
-    const selectedGenre = genreFilter.value;
-    const selectedFormat = formatFilter.value;
-    const authorQuery = authorSearch.value.toLowerCase();
-
-    if (selectedGenre) {
-      filteredBooks = filteredBooks.filter(
-        (book) => book.genre === selectedGenre
-      );
-    }
-
-    if (selectedFormat) {
-      filteredBooks = filteredBooks.filter(
-        (book) => book.format === selectedFormat
-      );
-    }
-
-    if (authorQuery) {
-      filteredBooks = filteredBooks.filter((book) =>
-        book.author.toLowerCase().includes(authorQuery)
-      );
-    }
-
-    displayBooks(filteredBooks);
-  }
-
-  genreFilter.addEventListener("change", applyFilters);
-  formatFilter.addEventListener("change", applyFilters);
-  authorSearch.addEventListener("input", applyFilters);
+  const genre=document.getElementById("genre-filter"), format=document.getElementById("format-filter"), author=document.getElementById("author-search"), sort=document.getElementById("sort-books"), reset=document.getElementById("reset-library-filters");
+  genre.addEventListener("change",()=>{activeGenre=genre.value;applyLibraryFilters();});
+  format.addEventListener("change",()=>{activeFormat=format.value;applyLibraryFilters();});
+  author.addEventListener("input",()=>{activeAuthorQuery=author.value.trim().toLowerCase();applyLibraryFilters();});
+  if(sort)sort.addEventListener("change",()=>{activeSort=sort.value;applyLibraryFilters();});
+  if(reset)reset.addEventListener("click",()=>{activeGenre="";activeFormat="";activeAuthorQuery="";activeSearchQuery="";activeSort="featured";genre.value="";format.value="";author.value="";if(sort)sort.value="featured";document.getElementById("book-search").value="";applyLibraryFilters();});
 }
-
-// Authentication functionality
-function showTab(tabName) {
-  const tabs = document.querySelectorAll(".auth-tab");
-  const tabBtns = document.querySelectorAll(".tab-btn");
-
-  tabs.forEach((tab) => tab.classList.remove("active"));
-  tabBtns.forEach((btn) => btn.classList.remove("active"));
-
-  document.getElementById(tabName + "-tab").classList.add("active");
-  event.target.classList.add("active");
+// Local admin dashboard (browser-only demo; not secure for public admin access)
+function persistBooks() { localStorage.setItem("bookverse-books", JSON.stringify(books)); }
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 }
-
-function handleLogin(event) {
+function resetAdminForm() {
+  const form=document.getElementById("admin-book-form"); if(form) form.reset();
+  const id=document.getElementById("admin-book-id"); if(id) id.value="";
+  const button=document.getElementById("admin-save-btn"); if(button) button.textContent="Add Book";
+}
+function renderAdminBooks() {
+  const list=document.getElementById("admin-books-list"); if(!list) return;
+  if(!books.length){list.innerHTML='<p class="empty-state">No books added yet.</p>';return;}
+  list.innerHTML=books.map(book=>`<div class="admin-book-row"><div><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)} · ${escapeHTML(book.genre)}</small></div><div class="admin-row-actions"><button type="button" data-edit-book="${Number(book.id)}">Edit</button><button type="button" data-delete-book="${Number(book.id)}">Delete</button></div></div>`).join("");
+}
+function editAdminBook(id) {
+  const book=books.find(item=>Number(item.id)===Number(id)); if(!book)return;
+  document.getElementById("admin-book-id").value=book.id;
+  document.getElementById("admin-title").value=book.title||"";
+  document.getElementById("admin-author").value=book.author||"";
+  document.getElementById("admin-genre").value=book.genre||"fiction";
+  document.getElementById("admin-format").value=book.format||"pdf";
+  document.getElementById("admin-cover").value=book.cover||"";
+  document.getElementById("admin-file").value=book.fileUrl||"";
+  document.getElementById("admin-access-type").value=book.accessType||"free";
+  document.getElementById("admin-buy-url").value=book.buyUrl||"";
+  document.getElementById("admin-description").value=book.description||"";
+  document.getElementById("admin-save-btn").textContent="Save Changes";
+  document.getElementById("admin-title").focus();
+}
+function deleteAdminBook(id) {
+  const book=books.find(item=>Number(item.id)===Number(id));
+  if(!book||!window.confirm(`Delete "${book.title}" from this browser's catalogue?`))return;
+  books=books.filter(item=>Number(item.id)!==Number(id));persistBooks();displayBooks();renderAdminBooks();showNotification("Book deleted.");
+}
+function saveAdminBook(event) {
   event.preventDefault();
-  const email = event.target.querySelector('input[type="email"]').value;
-  const password = event.target.querySelector('input[type="password"]').value;
-
-  if (email && password) {
-    currentUser = { email: email, name: email.split("@")[0] };
-    showNotification("Login successful! Welcome back.");
-    closeModal();
-    updateLoginStatus();
-  }
-}
-
-function handleRegister(event) {
-  event.preventDefault();
-  const name = event.target.querySelector('input[type="text"]').value;
-  const email = event.target.querySelector('input[type="email"]').value;
-  const password = event.target.querySelectorAll('input[type="password"]')[0]
-    .value;
-  const confirmPassword = event.target.querySelectorAll(
-    'input[type="password"]'
-  )[1].value;
-
-  if (password !== confirmPassword) {
-    showNotification("Passwords do not match!");
-    return;
-  }
-
-  if (name && email && password) {
-    currentUser = { email: email, name: name };
-    showNotification("Account created successfully! Welcome to BookVerse.");
-    closeModal();
-    updateLoginStatus();
-  }
-}
-
-function updateLoginStatus() {
-  const loginBtn = document.querySelector(".login-btn");
-  if (currentUser) {
-    loginBtn.textContent = `Hi, ${currentUser.name}`;
-    loginBtn.onclick = logout;
-  } else {
-    loginBtn.textContent = "Login";
-    loginBtn.onclick = () => openModal("login-modal");
-  }
-}
-
-function logout() {
-  currentUser = null;
-  updateLoginStatus();
-  showNotification("Logged out successfully.");
+  const id=document.getElementById("admin-book-id").value;
+  const title=document.getElementById("admin-title").value.trim();
+  const author=document.getElementById("admin-author").value.trim();
+  if(!title||!author)return;
+  const existing=id?books.find(item=>Number(item.id)===Number(id)):null;
+  const book={id:existing?existing.id:Math.max(0,...books.map(item=>Number(item.id)||0))+1,title,author,
+    genre:document.getElementById("admin-genre").value,format:document.getElementById("admin-format").value,
+    cover:safeExternalUrl(document.getElementById("admin-cover").value.trim())||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop",
+    fileUrl:safeExternalUrl(document.getElementById("admin-file").value.trim()),
+    accessType:document.getElementById("admin-access-type").value,
+    buyUrl:safeExternalUrl(document.getElementById("admin-buy-url").value.trim()),
+    rating:existing?existing.rating||0:0,
+    description:document.getElementById("admin-description").value.trim()};
+  if(existing)books=books.map(item=>Number(item.id)===Number(id)?book:item);else books.push(book);
+  persistBooks();displayBooks();renderAdminBooks();resetAdminForm();showNotification(existing?"Book updated.":"Book added.");
 }
 
 // Modal functionality
@@ -520,21 +609,17 @@ document.addEventListener("DOMContentLoaded", function () {
   clearListBtn.addEventListener("click", clearReadingList);
   startReadingBtn.addEventListener("click", startReading);
 
-  // Login modal functionality
-  const loginBtn = document.querySelector(".login-btn");
-  const loginModal = document.getElementById("login-modal");
-  const loginForm = document.getElementById("login-form");
-  const registerForm = document.getElementById("register-form");
-
-  loginBtn.addEventListener("click", function (e) {
-    e.preventDefault();
-    if (!currentUser) {
-      openModal("login-modal");
-    }
+  // Admin dashboard
+  const adminForm=document.getElementById("admin-book-form");
+  if(adminForm)adminForm.addEventListener("submit",saveAdminBook);
+  const adminList=document.getElementById("admin-books-list");
+  if(adminList)adminList.addEventListener("click",event=>{
+    const editId=event.target.closest("[data-edit-book]")?.dataset.editBook;
+    const deleteId=event.target.closest("[data-delete-book]")?.dataset.deleteBook;
+    if(editId)editAdminBook(editId);
+    if(deleteId)deleteAdminBook(deleteId);
   });
-
-  loginForm.addEventListener("submit", handleLogin);
-  registerForm.addEventListener("submit", handleRegister);
+  renderAdminBooks();
 
   // Close modals functionality
   const closeButtons = document.querySelectorAll(".close");
@@ -544,10 +629,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Close modal when clicking outside
   window.addEventListener("click", function (e) {
-    if (e.target.classList.contains("modal")) {
-      closeModal();
-    }
+    if (e.target.id === "reader-modal") closeReader();
+    else if (e.target.classList.contains("modal")) closeModal();
   });
+
+  // Reader navigation and bookmarks
+  document.getElementById("reader-prev").addEventListener("click", () => {
+    if (activePdfDocument) renderPdfPage(activePdfPage - 1);
+    else if (activeEpubRendition) activeEpubRendition.prev();
+  });
+  document.getElementById("reader-next").addEventListener("click", () => {
+    if (activePdfDocument) renderPdfPage(activePdfPage + 1);
+    else if (activeEpubRendition) activeEpubRendition.next();
+  });
+  document.getElementById("reader-bookmark").addEventListener("click", saveCurrentBookmark);
 
   // Contact form
   const contactForm = document.getElementById("contact-form");
@@ -555,12 +650,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Initialize navigation
   handleNavigation();
-  toggleMobileNav();
   handleNewsletter();
 
   // Initialize displays
   updateReadingListDisplay();
-  updateLoginStatus();
 });
 
 // Scroll effects
@@ -592,6 +685,14 @@ document.addEventListener("keydown", function (e) {
       case "t":
       case "T":
         toggleTheme();
+        break;
+      case "ArrowLeft":
+        if (activePdfDocument) renderPdfPage(activePdfPage - 1);
+        else if (activeEpubRendition) activeEpubRendition.prev();
+        break;
+      case "ArrowRight":
+        if (activePdfDocument) renderPdfPage(activePdfPage + 1);
+        else if (activeEpubRendition) activeEpubRendition.next();
         break;
     }
   }

@@ -3,10 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="google-signin-client_id"
-      content="89277626811-pduv17ui5npi4krosbe5tctcoqcqul11.apps.googleusercontent.com"
-    />
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/css/bootstrap.min.css"
       rel="stylesheet"
@@ -16,12 +12,12 @@
     
     <title>BookVerse - Your Digital Library</title>
     <meta name="description"
-    content="Nitin Gupta ka personal developer portfolio. Frontend Web Developer skilled in HTML, CSS, JavaScript, React.">
+    content="Explore a curated digital library of books across programming, fiction, business and more. Discover your next great read with BookVerse.">
 
   <meta property="og:type" content="website">
   <meta name="robots" content="index, follow">
   <meta property="og:url" content="https://nitin-codehub.github.io/E-Book-Project/">
-  <meta property ="og:image" content="https://nitin-codehub.github.io/E-Book-Project/">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=1200&h=630&fit=crop">
     <link rel="stylesheet" href="my-ebook/index.css" />
     <link
       rel="stylesheet"
@@ -47,7 +43,7 @@
               >Reading List (<span id="reading-count">0</span>)</a
             >
           </li>
-          <li><a href="#login" class="nav-link login-btn">Login</a></li>
+          <li><a href="#admin" class="nav-link admin-open-btn" onclick="openModal('admin-modal'); return false;">Admin</a></li>
         </ul>
         <div class="hamburger" id="hamburger">
           <span></span>
@@ -157,6 +153,7 @@
         <div class="library-filters">
           <select id="genre-filter">
             <option value="">All Genres</option>
+            <option value="programming">Programming</option>
             <option value="fiction">Fiction</option>
             <option value="non-fiction">Non-Fiction</option>
             <option value="mystery">Mystery</option>
@@ -175,7 +172,15 @@
             id="author-search"
             placeholder="Search by author..."
           />
+          <select id="sort-books" aria-label="Sort books">
+            <option value="featured">Sort: Featured</option>
+            <option value="title-asc">Title: A to Z</option>
+            <option value="rating-desc">Top rated</option>
+            <option value="newest">Recently added</option>
+          </select>
+          <button type="button" id="reset-library-filters" class="filter-reset">Reset filters</button>
         </div>
+        <div class="library-summary"><span id="book-results-count">0 books</span><span>Explore free reads and books from the store</span></div>
         <div class="books-grid" id="books-grid">
           <!-- Books will be populated by JavaScript -->
         </div>
@@ -187,35 +192,40 @@
       <div class="container">
         <h2>Browse by Category</h2>
         <div class="category-grid">
+          <div class="category-card" onclick="filterByCategory('programming')">
+            <i class="fas fa-code"></i>
+            <h3>Programming</h3>
+            <p>Explore coding books</p>
+          </div>
           <div class="category-card" onclick="filterByCategory('fiction')">
             <i class="fas fa-book"></i>
             <h3>Fiction</h3>
-            <p>2,450 books</p>
+            <p>Explore available titles</p>
           </div>
           <div class="category-card" onclick="filterByCategory('non-fiction')">
             <i class="fas fa-lightbulb"></i>
             <h3>Non-Fiction</h3>
-            <p>1,823 books</p>
+            <p>Explore available titles</p>
           </div>
           <div class="category-card" onclick="filterByCategory('mystery')">
             <i class="fas fa-search"></i>
             <h3>Mystery & Thriller</h3>
-            <p>967 books</p>
+            <p>Explore available titles</p>
           </div>
           <div class="category-card" onclick="filterByCategory('romance')">
             <i class="fas fa-heart"></i>
             <h3>Romance</h3>
-            <p>1,245 books</p>
+            <p>Explore available titles</p>
           </div>
           <div class="category-card" onclick="filterByCategory('sci-fi')">
             <i class="fas fa-rocket"></i>
             <h3>Science Fiction</h3>
-            <p>756 books</p>
+            <p>Explore available titles</p>
           </div>
           <div class="category-card" onclick="filterByCategory('biography')">
             <i class="fas fa-user"></i>
             <h3>Biography</h3>
-            <p>543 books</p>
+            <p>Explore available titles</p>
           </div>
         </div>
       </div>
@@ -322,6 +332,14 @@
       </div>
     </section>
 
+    <!-- Book details modal -->
+    <div id="book-details-modal" class="modal">
+      <div class="modal-content book-details-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <div id="book-details-body"></div>
+      </div>
+    </div>
+
     <!-- Reading List Modal -->
     <div id="reading-list-modal" class="modal">
       <div class="modal-content">
@@ -335,93 +353,57 @@
       </div>
     </div>
 
-    <!-- Login Modal -->
-    <div id="login-modal" class="modal">
+    <!-- Admin Dashboard (local-only; no authentication configured) -->
+    <div id="admin-modal" class="modal admin-modal">
       <div class="modal-content">
-        <span class="close">&times;</span>
-        <h2><i class="fas fa-user"></i> Login to BookVerse</h2>
-        <div class="auth-tabs">
-          <button class="tab-btn active" onclick="showTab('login')">
-            Login
-          </button>
-          <button class="tab-btn" onclick="showTab('register')">
-            Register
-          </button>
-        </div>
-        <div id="login-tab" class="auth-tab active">
-          <form id="login-form">
-            <input type="email" placeholder="Email" required />
-            <input type="password" placeholder="Password" required />
-            <button type="submit">Login</button>
-            <p><a href="#" onclick="showTab('forgot')">Forgot Password?</a></p>
-          </form>
-          <div class="social-login">
-            <button class="social-btn google">
-              <i class="fab fa-google"></i> Continue with Google
-            </button>
-            <button class="social-btn facebook">
-              <i class="fab fa-facebook-f"></i> Continue with Facebook
-            </button>
-          </div>
-        </div>
-        <div id="register-tab" class="auth-tab">
-          <form id="register-form">
-            <input type="text" placeholder="Full Name" required />
-            <input type="email" placeholder="Email" required />
-            <input type="password" placeholder="Password" required />
-            <input type="password" placeholder="Confirm Password" required />
-            <label class="checkbox-label">
-              <input type="checkbox" required />
-              I agree to the Terms of Service and Privacy Policy
-            </label>
-            <button type="submit">Create Account</button>
-          </form>
-        </div>
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2><i class="fas fa-gauge-high"></i> BookVerse Admin</h2>
+        <p class="admin-notice">Local demo dashboard. Changes are saved in this browser only; do not publish this as a secure multi-user admin system.</p>
+        <form id="admin-book-form">
+          <input type="hidden" id="admin-book-id">
+          <input type="text" id="admin-title" placeholder="Book title" required>
+          <input type="text" id="admin-author" placeholder="Author name" required>
+          <select id="admin-genre" required>
+            <option value="programming">Programming</option><option value="fiction">Fiction</option><option value="non-fiction">Non-fiction</option><option value="mystery">Mystery</option><option value="romance">Romance</option><option value="sci-fi">Science fiction</option><option value="biography">Biography</option>
+          </select>
+          <select id="admin-format"><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="audiobook">Audiobook</option></select>
+          <input type="url" id="admin-cover" placeholder="Cover image URL (https://...)">
+          <input type="url" id="admin-file" placeholder="Free PDF/EPUB download URL (optional)">
+          <select id="admin-access-type"><option value="free">Free book</option><option value="store">Store book</option></select>
+          <input type="url" id="admin-buy-url" placeholder="External Buy URL (store books)">
+          <textarea id="admin-description" placeholder="Short book description" rows="3"></textarea>
+          <div class="admin-actions"><button type="submit" id="admin-save-btn">Add Book</button><button type="button" id="admin-reset-btn" onclick="resetAdminForm()">Clear</button></div>
+        </form>
+        <h3>Manage Books</h3><div id="admin-books-list"></div>
       </div>
     </div>
 
-    <!-- E-book Reader Modal -->
-    <div id="reader-modal" class="modal reader-modal">
+    <!-- PDF / EPUB Reader -->
+    <div id="reader-modal" class="modal reader-modal" aria-hidden="true">
       <div class="reader-container">
         <div class="reader-header">
-          <h3 id="reader-title">Book Title</h3>
+          <div class="reader-heading"><h3 id="reader-title">BookVerse Reader</h3><small id="reader-status">Preparing your book…</small></div>
           <div class="reader-controls">
-            <button onclick="adjustFontSize(-1)">
-              <i class="fas fa-minus"></i>
-            </button>
-            <button onclick="adjustFontSize(1)">
-              <i class="fas fa-plus"></i>
-            </button>
-            <button onclick="toggleTheme()">
-              <i class="fas fa-adjust"></i>
-            </button>
-            <button onclick="closeReader()">
-              <i class="fas fa-times"></i>
-            </button>
+            <button type="button" id="reader-prev" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button>
+            <span id="reader-page-label">Page —</span>
+            <button type="button" id="reader-next" aria-label="Next page"><i class="fas fa-chevron-right"></i></button>
+            <button type="button" id="reader-bookmark" aria-label="Save bookmark"><i class="fas fa-bookmark"></i> Bookmark</button>
+            <button type="button" onclick="adjustFontSize(-1)" aria-label="Decrease font size"><i class="fas fa-minus"></i></button>
+            <button type="button" onclick="adjustFontSize(1)" aria-label="Increase font size"><i class="fas fa-plus"></i></button>
+            <button type="button" onclick="toggleTheme()" aria-label="Toggle reader theme"><i class="fas fa-adjust"></i></button>
+            <button type="button" onclick="closeReader()" aria-label="Close reader"><i class="fas fa-times"></i></button>
           </div>
         </div>
-        <div class="reader-content" id="reader-content">
-          <p>
-            This is a sample e-book reader. In a real implementation, this would
-            display the actual book content with navigation controls,
-            bookmarking capabilities, and reading progress tracking.
-          </p>
-          <p>Features would include:</p>
-          <ul>
-            <li>Chapter navigation</li>
-            <li>Bookmarks and highlights</li>
-            <li>Notes and annotations</li>
-            <li>Reading progress sync</li>
-            <li>Customizable display settings</li>
-          </ul>
+        <div class="reader-workspace">
+          <aside class="reader-bookmarks"><h4>Bookmarks</h4><p id="reader-bookmarks-empty">No bookmarks saved yet.</p><div id="reader-bookmarks-list"></div></aside>
+          <main class="reader-content" id="reader-content">
+            <div id="pdf-reader" class="pdf-reader" hidden><canvas id="pdf-canvas"></canvas></div>
+            <div id="epub-reader" class="epub-reader" hidden></div>
+            <div id="reader-message" class="reader-message">Choose a book to start reading.</div>
+          </main>
         </div>
         <div class="reader-footer">
-          <div class="reading-progress">
-            <div class="progress-bar">
-              <div class="progress-fill" style="width: 15%"></div>
-            </div>
-            <span>Page 45 of 300 (15%)</span>
-          </div>
+          <div class="reading-progress"><div class="progress-bar"><div class="progress-fill" id="reader-progress-fill"></div></div><span id="reader-progress-label">0% read</span></div>
         </div>
       </div>
     </div>
@@ -502,11 +484,13 @@
           </div>
         </div>
         <div class="footer-bottom">
-          <p>&copy; 2024 BookVerse. All rights reserved.</p>
+          <p>&copy; 2026 BookVerse. All rights reserved.</p>
         </div>
       </div>
     </footer>
 
-    <script src="my-ebook/index.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js" defer></script>
+  <script src="my-ebook/index.js" defer></script>
   </body>
 </html>
