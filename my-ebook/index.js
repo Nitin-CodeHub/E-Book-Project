@@ -686,6 +686,14 @@ document.addEventListener("keydown", function (e) {
       case "T":
         toggleTheme();
         break;
+      case "ArrowLeft":
+        if (activePdfDocument) renderPdfPage(activePdfPage - 1);
+        else if (activeEpubRendition) activeEpubRendition.prev();
+        break;
+      case "ArrowRight":
+        if (activePdfDocument) renderPdfPage(activePdfPage + 1);
+        else if (activeEpubRendition) activeEpubRendition.next();
+        break;
     }
   }
 });
