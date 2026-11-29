@@ -378,48 +378,32 @@
       </div>
     </div>
 
-    <!-- E-book Reader Modal -->
-    <div id="reader-modal" class="modal reader-modal">
+    <!-- PDF / EPUB Reader -->
+    <div id="reader-modal" class="modal reader-modal" aria-hidden="true">
       <div class="reader-container">
         <div class="reader-header">
-          <h3 id="reader-title">Book Title</h3>
+          <div class="reader-heading"><h3 id="reader-title">BookVerse Reader</h3><small id="reader-status">Preparing your book…</small></div>
           <div class="reader-controls">
-            <button onclick="adjustFontSize(-1)">
-              <i class="fas fa-minus"></i>
-            </button>
-            <button onclick="adjustFontSize(1)">
-              <i class="fas fa-plus"></i>
-            </button>
-            <button onclick="toggleTheme()">
-              <i class="fas fa-adjust"></i>
-            </button>
-            <button onclick="closeReader()">
-              <i class="fas fa-times"></i>
-            </button>
+            <button type="button" id="reader-prev" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button>
+            <span id="reader-page-label">Page —</span>
+            <button type="button" id="reader-next" aria-label="Next page"><i class="fas fa-chevron-right"></i></button>
+            <button type="button" id="reader-bookmark" aria-label="Save bookmark"><i class="fas fa-bookmark"></i> Bookmark</button>
+            <button type="button" onclick="adjustFontSize(-1)" aria-label="Decrease font size"><i class="fas fa-minus"></i></button>
+            <button type="button" onclick="adjustFontSize(1)" aria-label="Increase font size"><i class="fas fa-plus"></i></button>
+            <button type="button" onclick="toggleTheme()" aria-label="Toggle reader theme"><i class="fas fa-adjust"></i></button>
+            <button type="button" onclick="closeReader()" aria-label="Close reader"><i class="fas fa-times"></i></button>
           </div>
         </div>
-        <div class="reader-content" id="reader-content">
-          <p>
-            This is a sample e-book reader. In a real implementation, this would
-            display the actual book content with navigation controls,
-            bookmarking capabilities, and reading progress tracking.
-          </p>
-          <p>Features would include:</p>
-          <ul>
-            <li>Chapter navigation</li>
-            <li>Bookmarks and highlights</li>
-            <li>Notes and annotations</li>
-            <li>Reading progress sync</li>
-            <li>Customizable display settings</li>
-          </ul>
+        <div class="reader-workspace">
+          <aside class="reader-bookmarks"><h4>Bookmarks</h4><p id="reader-bookmarks-empty">No bookmarks saved yet.</p><div id="reader-bookmarks-list"></div></aside>
+          <main class="reader-content" id="reader-content">
+            <div id="pdf-reader" class="pdf-reader" hidden><canvas id="pdf-canvas"></canvas></div>
+            <div id="epub-reader" class="epub-reader" hidden></div>
+            <div id="reader-message" class="reader-message">Choose a book to start reading.</div>
+          </main>
         </div>
         <div class="reader-footer">
-          <div class="reading-progress">
-            <div class="progress-bar">
-              <div class="progress-fill" style="width: 15%"></div>
-            </div>
-            <span>Page 45 of 300 (15%)</span>
-          </div>
+          <div class="reading-progress"><div class="progress-bar"><div class="progress-fill" id="reader-progress-fill"></div></div><span id="reader-progress-label">0% read</span></div>
         </div>
       </div>
     </div>
@@ -505,6 +489,8 @@
       </div>
     </footer>
 
-    <script src="my-ebook/index.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js" defer></script>
+  <script src="my-ebook/index.js" defer></script>
   </body>
 </html>
