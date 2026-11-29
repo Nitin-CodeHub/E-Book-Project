@@ -176,7 +176,15 @@
             id="author-search"
             placeholder="Search by author..."
           />
+          <select id="sort-books" aria-label="Sort books">
+            <option value="featured">Sort: Featured</option>
+            <option value="title-asc">Title: A to Z</option>
+            <option value="rating-desc">Top rated</option>
+            <option value="newest">Recently added</option>
+          </select>
+          <button type="button" id="reset-library-filters" class="filter-reset">Reset filters</button>
         </div>
+        <div class="library-summary"><span id="book-results-count">0 books</span><span>Explore free reads and books from the store</span></div>
         <div class="books-grid" id="books-grid">
           <!-- Books will be populated by JavaScript -->
         </div>
@@ -323,6 +331,14 @@
       </div>
     </section>
 
+    <!-- Book details modal -->
+    <div id="book-details-modal" class="modal">
+      <div class="modal-content book-details-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <div id="book-details-body"></div>
+      </div>
+    </div>
+
     <!-- Reading List Modal -->
     <div id="reading-list-modal" class="modal">
       <div class="modal-content">
@@ -351,7 +367,9 @@
           </select>
           <select id="admin-format"><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="audiobook">Audiobook</option></select>
           <input type="url" id="admin-cover" placeholder="Cover image URL (https://...)">
-          <input type="url" id="admin-file" placeholder="Book file URL (optional)">
+          <input type="url" id="admin-file" placeholder="Free PDF/EPUB download URL (optional)">
+          <select id="admin-access-type"><option value="free">Free book</option><option value="store">Store book</option></select>
+          <input type="url" id="admin-buy-url" placeholder="External Buy URL (store books)">
           <textarea id="admin-description" placeholder="Short book description" rows="3"></textarea>
           <div class="admin-actions"><button type="submit" id="admin-save-btn">Add Book</button><button type="button" id="admin-reset-btn" onclick="resetAdminForm()">Clear</button></div>
         </form>
