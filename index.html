@@ -16,7 +16,7 @@
     
     <title>BookVerse - Your Digital Library</title>
     <meta name="description"
-    content="Nitin Gupta ka personal developer portfolio. Frontend Web Developer skilled in HTML, CSS, JavaScript, React.">
+    content="Explore a curated digital library of books across programming, fiction, business and more. Discover your next great read with BookVerse.">
 
   <meta property="og:type" content="website">
   <meta name="robots" content="index, follow">
@@ -47,7 +47,7 @@
               >Reading List (<span id="reading-count">0</span>)</a
             >
           </li>
-          <li><a href="#login" class="nav-link login-btn">Login</a></li>
+          <li><a href="#admin" class="nav-link admin-open-btn" onclick="openModal(\'admin-modal\'); return false;">Admin</a></li>
         </ul>
         <div class="hamburger" id="hamburger">
           <span></span>
@@ -335,48 +335,26 @@
       </div>
     </div>
 
-    <!-- Login Modal -->
-    <div id="login-modal" class="modal">
+    <!-- Admin Dashboard (local-only; no authentication configured) -->
+    <div id="admin-modal" class="modal admin-modal">
       <div class="modal-content">
-        <span class="close">&times;</span>
-        <h2><i class="fas fa-user"></i> Login to BookVerse</h2>
-        <div class="auth-tabs">
-          <button class="tab-btn active" onclick="showTab('login')">
-            Login
-          </button>
-          <button class="tab-btn" onclick="showTab('register')">
-            Register
-          </button>
-        </div>
-        <div id="login-tab" class="auth-tab active">
-          <form id="login-form">
-            <input type="email" placeholder="Email" required />
-            <input type="password" placeholder="Password" required />
-            <button type="submit">Login</button>
-            <p><a href="#" onclick="showTab('forgot')">Forgot Password?</a></p>
-          </form>
-          <div class="social-login">
-            <button class="social-btn google">
-              <i class="fab fa-google"></i> Continue with Google
-            </button>
-            <button class="social-btn facebook">
-              <i class="fab fa-facebook-f"></i> Continue with Facebook
-            </button>
-          </div>
-        </div>
-        <div id="register-tab" class="auth-tab">
-          <form id="register-form">
-            <input type="text" placeholder="Full Name" required />
-            <input type="email" placeholder="Email" required />
-            <input type="password" placeholder="Password" required />
-            <input type="password" placeholder="Confirm Password" required />
-            <label class="checkbox-label">
-              <input type="checkbox" required />
-              I agree to the Terms of Service and Privacy Policy
-            </label>
-            <button type="submit">Create Account</button>
-          </form>
-        </div>
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2><i class="fas fa-gauge-high"></i> BookVerse Admin</h2>
+        <p class="admin-notice">Local demo dashboard. Changes are saved in this browser only; do not publish this as a secure multi-user admin system.</p>
+        <form id="admin-book-form">
+          <input type="hidden" id="admin-book-id">
+          <input type="text" id="admin-title" placeholder="Book title" required>
+          <input type="text" id="admin-author" placeholder="Author name" required>
+          <select id="admin-genre" required>
+            <option value="programming">Programming</option><option value="fiction">Fiction</option><option value="non-fiction">Non-fiction</option><option value="mystery">Mystery</option><option value="romance">Romance</option><option value="sci-fi">Science fiction</option><option value="biography">Biography</option>
+          </select>
+          <select id="admin-format"><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="audiobook">Audiobook</option></select>
+          <input type="url" id="admin-cover" placeholder="Cover image URL (https://...)">
+          <input type="url" id="admin-file" placeholder="Book file URL (optional)">
+          <textarea id="admin-description" placeholder="Short book description" rows="3"></textarea>
+          <div class="admin-actions"><button type="submit" id="admin-save-btn">Add Book</button><button type="button" id="admin-reset-btn" onclick="resetAdminForm()">Clear</button></div>
+        </form>
+        <h3>Manage Books</h3><div id="admin-books-list"></div>
       </div>
     </div>
 
@@ -502,7 +480,7 @@
           </div>
         </div>
         <div class="footer-bottom">
-          <p>&copy; 2024 BookVerse. All rights reserved.</p>
+          <p>&copy; 2026 BookVerse. All rights reserved.</p>
         </div>
       </div>
     </footer>
