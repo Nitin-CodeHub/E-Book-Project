@@ -126,17 +126,22 @@ function displayBooks(booksToShow = books) {
   if(!booksToShow.length){grid.innerHTML='<p class="empty-state">No books found. Try changing your search or filters.</p>';return;}
   booksToShow.forEach(book=>{
     const card=document.createElement("article"); card.className="book-card grid-item";
-    const cover=escapeHTML(book.cover||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop");
+    const cover=escapeHTML(safeExternalUrl(book.cover)||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop");
     const title=escapeHTML(book.title), author=escapeHTML(book.author), genre=escapeHTML((book.genre||"other").replace(/-/g," ")), description=escapeHTML(book.description||"Discover this title in BookVerse."), store=book.accessType==="store";
     card.innerHTML='<div class="book-cover-wrap"><img loading="lazy" src="'+cover+'" alt="Cover of '+title+'"><span class="book-access-badge '+(store?"store":"free")+'">'+(store?"Store":"Free")+'</span></div><div class="book-info"><p class="book-genre-label">'+genre+'</p><h3>'+title+'</h3><p class="author">by '+author+'</p><div class="rating">★ '+(Number(book.rating)||"New")+'</div><p class="description">'+description+'</p><div class="book-actions"><button class="read-btn details-btn" type="button">View details</button><button class="read-btn add-list-btn" type="button">+ Reading list</button></div></div>';
     card.querySelector(".details-btn").addEventListener("click",()=>openBookDetails(book.id));
     card.querySelector(".add-list-btn").addEventListener("click",()=>addToReadingList(book.title,book.author)); grid.appendChild(card);
   });
 }
+function safeExternalUrl(value) {
+  try { const url = new URL(value, window.location.href); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; }
+  catch (error) { return ""; }
+}
+
 function openBookDetails(id) {
   const book=books.find(item=>Number(item.id)===Number(id)); if(!book)return;
   const store=book.accessType==="store";
-  const action=store?(book.buyUrl?'<a class="detail-primary" href="'+escapeHTML(book.buyUrl)+'" target="_blank" rel="noopener noreferrer">Buy this book <i class="fas fa-external-link-alt"></i></a>':'<p class="detail-note">Purchase link will be added soon.</p>'):(book.fileUrl?'<a class="detail-primary" href="'+escapeHTML(book.fileUrl)+'" target="_blank" rel="noopener noreferrer">Download free book</a>':'<p class="detail-note">Free download is not available yet.</p>');
+  const action=store?(book.buyUrl?'<a class="detail-primary" href="'+escapeHTML(safeExternalUrl(book.buyUrl))+'" target="_blank" rel="noopener noreferrer">Buy this book <i class="fas fa-external-link-alt"></i></a>':'<p class="detail-note">Purchase link will be added soon.</p>'):(book.fileUrl?'<a class="detail-primary" href="'+escapeHTML(safeExternalUrl(book.fileUrl))+'" target="_blank" rel="noopener noreferrer">Download free book</a>':'<p class="detail-note">Free download is not available yet.</p>');
   const body=document.getElementById("book-details-body");
   body.innerHTML='<div class="book-detail-layout"><img class="book-detail-cover" src="'+escapeHTML(book.cover||"")+'" alt="Book cover"><div class="book-detail-copy"><span class="book-access-badge '+(store?"store":"free")+'">'+(store?"Store book":"Free book")+'</span><h2>'+escapeHTML(book.title)+'</h2><p class="author">by '+escapeHTML(book.author)+'</p><p class="book-detail-meta">'+escapeHTML((book.genre||"").replace(/-/g," "))+' · '+escapeHTML((book.format||"").toUpperCase())+'</p><p>'+escapeHTML(book.description||"No description added yet.")+'</p><div class="detail-actions">'+action+'<button type="button" class="read-btn" id="detail-add-list">Add to reading list</button></div></div></div>';
   document.getElementById("detail-add-list").addEventListener("click",()=>addToReadingList(book.title,book.author)); openModal("book-details-modal");
@@ -306,10 +311,10 @@ function saveAdminBook(event) {
   const existing=id?books.find(item=>Number(item.id)===Number(id)):null;
   const book={id:existing?existing.id:Math.max(0,...books.map(item=>Number(item.id)||0))+1,title,author,
     genre:document.getElementById("admin-genre").value,format:document.getElementById("admin-format").value,
-    cover:document.getElementById("admin-cover").value.trim()||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop",
-    fileUrl:document.getElementById("admin-file").value.trim(),
+    cover:safeExternalUrl(document.getElementById("admin-cover").value.trim())||"https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=600&fit=crop",
+    fileUrl:safeExternalUrl(document.getElementById("admin-file").value.trim()),
     accessType:document.getElementById("admin-access-type").value,
-    buyUrl:document.getElementById("admin-buy-url").value.trim(),
+    buyUrl:safeExternalUrl(document.getElementById("admin-buy-url").value.trim()),
     rating:existing?existing.rating||0:0,
     description:document.getElementById("admin-description").value.trim()};
   if(existing)books=books.map(item=>Number(item.id)===Number(id)?book:item);else books.push(book);
