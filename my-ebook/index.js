@@ -216,8 +216,8 @@ function startReading() {
   }
 
   const firstBook = readingList[0];
-  openReader(firstBook.title, firstBook.author);
   closeModal();
+  openReader(firstBook.title, firstBook.author);
 }
 
 // PDF / EPUB reading experience
@@ -628,10 +628,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Close modal when clicking outside
   window.addEventListener("click", function (e) {
-    if (e.target.classList.contains("modal")) {
-      closeModal();
-    }
+    if (e.target.id === "reader-modal") closeReader();
+    else if (e.target.classList.contains("modal")) closeModal();
   });
+
+  // Reader navigation and bookmarks
+  document.getElementById("reader-prev").addEventListener("click", () => {
+    if (activePdfDocument) renderPdfPage(activePdfPage - 1);
+    else if (activeEpubRendition) activeEpubRendition.prev();
+  });
+  document.getElementById("reader-next").addEventListener("click", () => {
+    if (activePdfDocument) renderPdfPage(activePdfPage + 1);
+    else if (activeEpubRendition) activeEpubRendition.next();
+  });
+  document.getElementById("reader-bookmark").addEventListener("click", saveCurrentBookmark);
 
   // Contact form
   const contactForm = document.getElementById("contact-form");
